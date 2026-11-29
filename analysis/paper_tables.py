@@ -882,6 +882,7 @@ if SGD_OK:
     mac('sgdmean', f'{np.mean(T["d"]):+.1f}'.replace('-', '$-$'))
     mac('sgdabs', f'{abs(np.mean(T["d"])):.1f}')
     mac('sgdmax', f'{max(T["d"]):.1f}')
+    mac('sgdabsmin', f'{abs(min(T["d"])):.1f}')
     mac('sgdmin', f'{min(T["d"]):.1f}'.replace('-', '$-$'))
     lams = [RV.sgd2_best(ds, a) for ds in C.DS_ES for a in ANCH]
     mac('sgdlammin', f'{min(lams):g}'); mac('sgdlammax', f'{max(lams):g}')
