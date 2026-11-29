@@ -862,9 +862,14 @@ if SGD_OK:
             r['cw'] += s2 == '+'; r['cl'] += s2 == '-'
             r['gw'] += s3 == '+'; r['gl'] += s3 == '-'
             gm.append(g.mean()); sm.append(x.mean()); T['d'].append(x.mean() - g.mean())
+            if n >= 200:
+                T['lw'] = T.get('lw', 0) + (s1 == '+'); T['ll'] = T.get('ll', 0) + (s1 == '-')
+                T['lc'] = T.get('lc', 0) + 1
+            if n == min(C.BUDGETS):
+                T['sb'] = T.get('sb', 0) + (x.mean() < g.mean())
         for k in r:
             T[k] += r[k]
-        lam = ' / '.join(f'{RV.sgd2_best(ds, a):g}' for a in ANCH)
+        lam =' / '.join(f'{RV.sgd2_best(ds, a):g}' for a in ANCH)
         L.append(f'{DSN[ds]} & {lam} & {np.mean(gm):.1f} & {np.mean(sm):.1f} & {r["w"]} / {r["l"]} & '
                  f'{r["cw"]} / {r["cl"]} & {r["gw"]} / {r["gl"]}' + r' \\')
     L += [r'\bottomrule', r'\end{tabular}']
@@ -872,6 +877,8 @@ if SGD_OK:
     mac('sgdwin', str(T['w'])); mac('sgdloss', str(T['l']))
     mac('sgdcotmwin', str(T['cw'])); mac('sgdcotmloss', str(T['cl']))
     mac('sgdggcotmwin', str(T['gw'])); mac('sgdggcotmloss', str(T['gl']))
+    mac('sgdlargewin', str(T['lw'])); mac('sgdlargeloss', str(T['ll'])); mac('sgdlargecells', str(T['lc']))
+    mac('sgdsmallbelow', str(T['sb']))
     mac('sgdmean', f'{np.mean(T["d"]):+.1f}'.replace('-', '$-$'))
     mac('sgdabs', f'{abs(np.mean(T["d"])):.1f}')
     mac('sgdmax', f'{max(T["d"]):.1f}')
