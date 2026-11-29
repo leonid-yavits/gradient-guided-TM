@@ -102,3 +102,16 @@ seeds 1 to 3, compared with our CoTM at n = 200.
 ## Reporting
 
 All results are reported, including those that weaken the paper's claims.
+
+## Addendum A4 (29 Nov 2026, written before the runs below; reported by a co-author during code review)
+
+Bug in the `no_mag` ablation of part A. In `GGReadout.train_step` (ggth/tm.py), the feedback selection drew
+`rng.random(prob.shape)`. With `no_mag`, `prob = (1 - p_y)` has shape (B, 1), so one random number was drawn per
+sample, and either all clauses of a sample received feedback or none did. The intended rule selects each clause
+independently with the same probability 1 - p_y. Fix: draw `rng.random(g.shape)`, i.e., one number per sample and
+clause. For all other variants, `prob` already has shape (B, n), so their random streams and results are unchanged
+(checked: the no_pfac run r52, n = 200, seed 1 reproduces its stored validation macro F1 bit for bit).
+
+Rerun: the 36 FINAL runs of `no_mag` (six datasets, n = 200 and 1000, seeds 1 to 3) at the selected GG-TL setting, as
+in part A. The superseded results are kept in `results_rev1/abl/no_mag_superseded/` and are not reported. The paper
+reports the rerun, whichever way it goes.

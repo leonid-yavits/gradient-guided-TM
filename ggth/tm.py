@@ -216,7 +216,9 @@ class GGReadout:
         mag = np.abs(g)
         norm = mag.mean(1, keepdims=True) + 1e-12
         prob = d[:, None] * (1.0 if self.no_mag else np.minimum(1.0, mag / norm))
-        sel = (self.rng.random(prob.shape, dtype=np.float32) <= prob).astype(np.float32)
+        # one draw per sample and clause; with no_mag, prob has shape (B, 1) and is broadcast over the clauses
+        # (addendum A4 of experiments/PROTOCOL_rev1.md; before the fix, no_mag drew one number per sample)
+        sel = (self.rng.random(g.shape, dtype=np.float32) <= prob).astype(np.float32)
         return sel * (g > 0), sel * (g < 0)
 
 
