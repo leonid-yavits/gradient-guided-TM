@@ -115,3 +115,22 @@ clause. For all other variants, `prob` already has shape (B, n), so their random
 Rerun: the 36 FINAL runs of `no_mag` (six datasets, n = 200 and 1000, seeds 1 to 3) at the selected GG-TL setting, as
 in part A. The superseded results are kept in `results_rev1/abl/no_mag_superseded/` and are not reported. The paper
 reports the rerun, whichever way it goes.
+
+## Addendum A5 (29 Nov 2026, exploratory, written before the runs below; suggested by a co-author)
+
+Question: does an SGD-like feedback probability, pi_j = min(1, lam |g_j|), work as well as Eq. (3)? With it, the
+expected TA change is proportional to the gradient, the factor 1 - p_y is implicit (for GG-TL, |g_j| <= 2 alpha (1 - p_y)),
+and lam sets the amount of feedback, so that the distribution of the feedback can be compared at a matched amount.
+
+Design (GG-TL only, n = 200, all six datasets, selected GG-TL setting s and lr unchanged):
+- Tuning: seed 1, TUNE protocol, lam in {0.3, 1, 3, 10, 30, 100}. The grid brackets the effective scale of Eq. (3)
+  (probe: mean feedback rate / mean |g| of about 3 on R52 and 20NG). Two reference runs with seed 1 and the TUNE
+  protocol log the mean feedback rate of Eq. (3) (gg_ref) and of no_mag (nomag_ref).
+- Final: seeds 1 to 3, FINAL protocol, at (a) the lam with the best validation macro F1 and (b) the lam whose mean
+  feedback rate during tuning is closest (in log) to that of no_mag. (b) compares feedback proportional to |g| with
+  uniform feedback at a matched amount.
+- Comparison: Welch's t-test against the GG-TL finals (Eq. (3)) and the no_mag finals (A4) at n = 200.
+- This is exploratory. Whether it enters the paper is decided after the results, and the paper will say so if it does.
+- Logging: every GG run now records per epoch the mean feedback probability and the mean |g| over clauses with
+  g != 0 (fb_rate, mean_absg). The statistics consume no random numbers, so earlier runs remain bit-identical
+  (checked on the stored no_pfac run, r52, n = 200, seed 1).

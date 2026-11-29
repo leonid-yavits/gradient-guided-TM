@@ -18,6 +18,7 @@ Phases, in the order of experiments/queue_rev1.sh:
   tmucotm_tune, tmucotm_final TMU coalesced classifier tuned at n = 200 (part G)
 """
 import argparse
+import math
 import itertools
 import json
 import os
@@ -350,11 +351,67 @@ def tmucotm_final_jobs():
                              tfile('tmucotm', 'tmu_cotm', 'final', ds, 200, tmucotm_best(ds), s), TC.FINAL))]
 
 
+# ------------------------------------------------------------------ part A5 (exploratory): SGD-like feedback probability
+# Addendum A5 of PROTOCOL_rev1.md: pi_j = min(1, lam |g_j|) for GG-TL at n = 200 on all six datasets.
+LAM_GRID = (0.3, 1.0, 3.0, 10.0, 30.0, 100.0)
+SGD_N = 200
+
+
+def _lamname(l):
+    return f'sgd_lam{l:g}'
+
+
+def sgd_ref_files(ds):
+    g = es.best_cfg('gg_lintern', ds, SGD_N)
+    return {k: rfile('sgd', k, 'tune', ds, SGD_N, g, 1) for k in ('gg_ref', 'nomag_ref')}
+
+
+def sgd_tune_jobs():
+    jobs = []
+    for ds in C.DS_ES:
+        g = es.best_cfg('gg_lintern', ds, SGD_N)
+        for l in LAM_GRID:
+            jobs.append(our_cmd('gg_lintern', ds, SGD_N, g, 1, rfile('sgd', _lamname(l), 'tune', ds, SGD_N, g, 1), es.TUNE,
+                                ['--prob_rule', 'sgd', '--lam', str(l)]))
+        f = sgd_ref_files(ds)
+        jobs.append(our_cmd('gg_lintern', ds, SGD_N, g, 1, f['gg_ref'], es.TUNE, []))
+        jobs.append(our_cmd('gg_lintern', ds, SGD_N, g, 1, f['nomag_ref'], es.TUNE, ['--no_mag']))
+    return [j for j in jobs if j]
+
+
+def _rate(f):
+    e = json.load(open(f))['epochs']
+    return sum(r['fb_rate'] for r in e) / len(e)
+
+
+def sgd_best(ds):
+    g = es.best_cfg('gg_lintern', ds, SGD_N)
+    return max(LAM_GRID, key=lambda l: es.best_val(rfile('sgd', _lamname(l), 'tune', ds, SGD_N, g, 1)))
+
+
+def sgd_match(ds):
+    """lam whose mean feedback rate over the seed-1 tuning run is closest (in log) to that of no_mag"""
+    g = es.best_cfg('gg_lintern', ds, SGD_N)
+    ref = _rate(sgd_ref_files(ds)['nomag_ref'])
+    return min(LAM_GRID, key=lambda l: abs(math.log(_rate(rfile('sgd', _lamname(l), 'tune', ds, SGD_N, g, 1)) / ref)))
+
+
+def sgd_final_jobs():
+    jobs = []
+    for ds in C.DS_ES:
+        g = es.best_cfg('gg_lintern', ds, SGD_N)
+        for l in sorted({sgd_best(ds), sgd_match(ds)}):
+            for s in C.SEEDS:
+                jobs.append(our_cmd('gg_lintern', ds, SGD_N, g, s, rfile('sgd', _lamname(l), 'final', ds, SGD_N, g, s),
+                                    es.FINAL, ['--prob_rule', 'sgd', '--lam', str(l)]))
+    return [j for j in jobs if j]
+
+
 PHASES = dict(dump=dump_jobs, abl_tune=abl_tune_jobs, abl_final=abl_final_jobs, abl2_tune=abl2_tune_jobs,
               abl2_final=abl2_final_jobs, abl3_tune=abl3_tune_jobs,
               abl3_final=abl3_final_jobs, batch=batch_jobs,
               ext_tune=ext_tune_jobs, ext_final=ext_final_jobs, seeds=seed_jobs, tm_ext_tune=tm_ext_tune_jobs,
-              tm_ext_final=tm_ext_final_jobs, tmucotm_tune=tmucotm_tune_jobs, tmucotm_final=tmucotm_final_jobs)
+              tm_ext_final=tm_ext_final_jobs, tmucotm_tune=tmucotm_tune_jobs, tmucotm_final=tmucotm_final_jobs, sgd_tune=sgd_tune_jobs, sgd_final=sgd_final_jobs)
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()

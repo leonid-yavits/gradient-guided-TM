@@ -66,7 +66,8 @@ def run(args):
             bank = ClauseBank(args.clauses, Xtr.shape[1], N=args.N, s=args.s, rng=rng)
             abl = {}
             if args.readout != 'cotm':
-                abl = dict(fb=args.fb, no_pfac=args.no_pfac, no_mag=args.no_mag, no_bias=args.no_bias)
+                abl = dict(fb=args.fb, no_pfac=args.no_pfac, no_mag=args.no_mag, no_bias=args.no_bias,
+                           prob_rule=args.prob_rule, lam=args.lam)
             ro = make_readout(args.readout, args.clauses, m, rng, T=args.T, H=args.H, lr=args.lr, **abl)
         log = {'args': vars(args), 'epochs': []}
     sel = 'val_f1_round' if getattr(args, 'select', 'f1') == 'f1_round' else 'val_f1'
@@ -87,6 +88,9 @@ def run(args):
             bank.feedback(Lit, c, SI, SII)
         rec = {'epoch': ep + 1, 'sec': time.time() - t0,
                'mean_literals': ro.mean_nonzero() if bank is None else bank.mean_literals()}
+        if getattr(ro, 'fb_cnt', 0):                     # mean feedback probability and mean |g| over clauses with g != 0
+            rec['fb_rate'], rec['mean_absg'] = ro.fb_sum / ro.fb_cnt, ro.g_sum / ro.fb_cnt
+            ro.fb_sum, ro.fb_cnt, ro.g_sum = 0.0, 0, 0.0
         for split, X, y in (('val', Xva, yva), ('test', Xte, yte)):
             a, ba, f = metrics(y, predict(bank, ro, X))
             rec.update({f'{split}_acc': a, f'{split}_bacc': ba, f'{split}_f1': f})
@@ -139,6 +143,8 @@ def parser():
     ap.add_argument('--no_pfac', action='store_true', help='ablation: drop the factor (1 - p_y) of GG feedback')
     ap.add_argument('--no_mag', action='store_true', help='ablation: replace min(1, |g|/mean|g|) of GG feedback by 1')
     ap.add_argument('--no_bias', action='store_true', help='ablation: keep the class offsets of gg_lintern at 0')
+    ap.add_argument('--prob_rule', default='gg', choices=['gg', 'sgd'], help="feedback probability: 'gg' Eq. (3), 'sgd' min(1, lam|g|) (exploratory, A5)")
+    ap.add_argument('--lam', type=float, default=1.0, help='scale of the sgd feedback probability')
     ap.add_argument('--dump', default='', help='write clause include masks and readout weights at the best epoch (.npz)')
     return ap
 

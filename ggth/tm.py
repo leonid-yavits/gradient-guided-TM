@@ -120,7 +120,8 @@ class CoTMReadout:
 class GGReadout:
     """Differentiable readout trained by Adam. Its clause gradients drive GG feedback."""
 
-    def __init__(self, kind, n, m, rng, H=256, lr=2e-3, fb='gg', T=None, no_pfac=False, no_mag=False, no_bias=False):
+    def __init__(self, kind, n, m, rng, H=256, lr=2e-3, fb='gg', T=None, no_pfac=False, no_mag=False, no_bias=False,
+                 prob_rule='gg', lam=1.0):
         assert kind in ('gg_lin', 'gg_lintern', 'gg_hidtern'), kind
         assert fb == 'gg' or kind == 'gg_lintern', 'CoTM clause feedback is implemented for gg_lintern only'
         self.kind, self.n, self.m, self.H, self.rng = kind, n, m, H, rng
@@ -128,6 +129,10 @@ class GGReadout:
         # the ternary votes (margin T); no_pfac drops the factor (1 - p_y); no_mag replaces min(1, |g|/mean|g|) by 1;
         # no_bias fixes the class offsets at 0.
         self.fb, self.T, self.no_pfac, self.no_mag, self.no_bias = fb, T, no_pfac, no_mag, no_bias
+        # prob_rule 'sgd' (exploratory, addendum A5): pi_j = min(1, lam * |g_j|), so the expected TA change is
+        # proportional to the gradient; lam sets the amount of feedback. 'gg' is Eq. (3) of the paper.
+        self.prob_rule, self.lam = prob_rule, lam
+        self.fb_sum, self.fb_cnt, self.g_sum = 0.0, 0, 0.0  # feedback-amount statistics, no effect on training
         sc = 1.0 / np.sqrt(n)
         if kind == 'gg_lin':
             self.W = (rng.standard_normal((m, n)) * sc).astype(np.float32)
@@ -215,7 +220,12 @@ class GGReadout:
         d = np.ones(B, np.float32) if self.no_pfac else 1.0 - p[np.arange(B), y]
         mag = np.abs(g)
         norm = mag.mean(1, keepdims=True) + 1e-12
-        prob = d[:, None] * (1.0 if self.no_mag else np.minimum(1.0, mag / norm))
+        if self.prob_rule == 'sgd':
+            prob = np.minimum(1.0, self.lam * mag)
+        else:
+            prob = d[:, None] * (1.0 if self.no_mag else np.minimum(1.0, mag / norm))
+        nz = mag > 0
+        self.fb_sum += float(np.broadcast_to(prob, g.shape)[nz].sum()); self.fb_cnt += int(nz.sum()); self.g_sum += float(mag[nz].sum())
         # one draw per sample and clause; with no_mag, prob has shape (B, 1) and is broadcast over the clauses
         # (addendum A4 of experiments/PROTOCOL_rev1.md; before the fix, no_mag drew one number per sample)
         sel = (self.rng.random(g.shape, dtype=np.float32) <= prob).astype(np.float32)
