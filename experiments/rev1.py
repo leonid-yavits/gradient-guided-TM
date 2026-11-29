@@ -407,11 +407,58 @@ def sgd_final_jobs():
     return [j for j in jobs if j]
 
 
+# ------------------------------------------------------------------ part A6: SGD-like rule at all budgets (gg_sgd)
+# Addendum A6 of PROTOCOL_rev1.md. lam tuned at both anchors at the selected GG-TL (s, lr); one step beyond the
+# upper edge if the optimum lies there; finals at all budgets, seeds 1 to 3.
+LAM_GRID_EXT = LAM_GRID + (300.0, 1000.0)
+LAM_EDGE_STEP = 3000.0
+
+
+def _sgd_tune_file(ds, a, l):
+    return rfile('sgd', _lamname(l), 'tune', ds, a, es.best_cfg('gg_lintern', ds, a), 1)
+
+
+def _sgd2_grid(ds, a):
+    grid = list(LAM_GRID_EXT)
+    if all(es.finished(_sgd_tune_file(ds, a, l)) for l in grid):
+        if max(grid, key=lambda l: es.best_val(_sgd_tune_file(ds, a, l))) == grid[-1]:
+            grid.append(LAM_EDGE_STEP)
+    return grid
+
+
+def sgd2_tune_jobs():
+    jobs = []
+    for a in C.ANCHORS:
+        for ds in C.DS_ES:
+            g = es.best_cfg('gg_lintern', ds, a)
+            for l in _sgd2_grid(ds, a):
+                jobs.append(our_cmd('gg_lintern', ds, a, g, 1, _sgd_tune_file(ds, a, l), es.TUNE,
+                                    ['--prob_rule', 'sgd', '--lam', str(l)]))
+    return [j for j in jobs if j]
+
+
+def sgd2_best(ds, a):
+    return max(_sgd2_grid(ds, a), key=lambda l: es.best_val(_sgd_tune_file(ds, a, l)))
+
+
+def sgd2_final_jobs():
+    jobs = []
+    for n in C.BUDGETS:
+        a = C.anchor(n)
+        for ds in C.DS_ES:
+            g, l = es.best_cfg('gg_lintern', ds, n), sgd2_best(ds, a)
+            for s in C.SEEDS:
+                jobs.append(our_cmd('gg_lintern', ds, n, g, s, rfile('sgd', _lamname(l), 'final', ds, n, g, s), es.FINAL,
+                                    ['--prob_rule', 'sgd', '--lam', str(l)]))
+    return [j for j in jobs if j]
+
+
 PHASES = dict(dump=dump_jobs, abl_tune=abl_tune_jobs, abl_final=abl_final_jobs, abl2_tune=abl2_tune_jobs,
               abl2_final=abl2_final_jobs, abl3_tune=abl3_tune_jobs,
               abl3_final=abl3_final_jobs, batch=batch_jobs,
               ext_tune=ext_tune_jobs, ext_final=ext_final_jobs, seeds=seed_jobs, tm_ext_tune=tm_ext_tune_jobs,
-              tm_ext_final=tm_ext_final_jobs, tmucotm_tune=tmucotm_tune_jobs, tmucotm_final=tmucotm_final_jobs, sgd_tune=sgd_tune_jobs, sgd_final=sgd_final_jobs)
+              tm_ext_final=tm_ext_final_jobs, tmucotm_tune=tmucotm_tune_jobs, tmucotm_final=tmucotm_final_jobs, sgd_tune=sgd_tune_jobs, sgd_final=sgd_final_jobs,
+              sgd2_tune=sgd2_tune_jobs, sgd2_final=sgd2_final_jobs)
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()

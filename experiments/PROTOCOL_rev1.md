@@ -134,3 +134,18 @@ Design (GG-TL only, n = 200, all six datasets, selected GG-TL setting s and lr u
 - Logging: every GG run now records per epoch the mean feedback probability and the mean |g| over clauses with
   g != 0 (fb_rate, mean_absg). The statistics consume no random numbers, so earlier runs remain bit-identical
   (checked on the stored no_pfac run, r52, n = 200, seed 1).
+
+## Addendum A6 (29 Nov 2026, written after the A5 results and before the runs below; requested by the authors)
+
+A5 found the SGD-like probability pi_j = min(1, lam |g_j|) more accurate than Eq. (3) at n = 200, with the best lam at
+the upper grid edge (100) on four of six datasets. A6 (1) extends the lam grid and (2) runs the rule at all budgets.
+
+- Model gg_sgd: GG-TL with pi_j = min(1, lam |g_j|), all other parts unchanged.
+- Tuning: seed 1, TUNE protocol, at both anchors (200 and 1000), lam in {0.3, 1, 3, 10, 30, 100, 300, 1000}, at the
+  (s, lr) selected for GG-TL at that anchor. If the best lam is 1000, lam = 3000 is added. The A5 runs at n = 200 are
+  reused. (s, lr) are not retuned for the new rule, so the tuning budget of gg_sgd (8 or 9 settings) is smaller than
+  that of GG-TL (30 settings), which can only favor Eq. (3).
+- Final: seeds 1 to 3, FINAL protocol, all six budgets, budgets mapped to anchors as for GG-TL.
+- Analysis: per cell, Welch's t-test of gg_sgd against GG-TL and against the CoTM; counts of significant cells and
+  mean differences, as in Table 3. Whether gg_sgd replaces Eq. (3) in the paper is decided after the results; if it
+  does, the paper states that the rule was adopted after this comparison.
