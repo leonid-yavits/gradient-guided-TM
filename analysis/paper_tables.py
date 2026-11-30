@@ -933,14 +933,15 @@ plt.rcParams.update({'font.size': 10, 'axes.titlesize': 10.5, 'xtick.labelsize':
 STY = {'gg_lintern': ('black', 'o', '-', 'black'), 'gg_linr': ('black', 'X', '-', 'black'),
        'gg_hidtern': ('black', 's', '--', 'white'), 'cotm': ('black', 'v', ':', 'black'),
        'tmu_tm': ('black', 'P', (0, (1, 3)), 'white'), 'fptm': ('black', 'D', '-.', 'white'),
-       'tnn': ('black', '^', (0, (6, 2, 1, 2, 1, 2)), 'white')}
+       'tnn': ('black', '^', (0, (8, 3)), 'white')}
 fig = plt.figure(figsize=(7.2, 8.6))
 gs = GridSpec(4, 2, height_ratios=[0.12, 1, 1, 1], hspace=0.55, wspace=0.28, figure=fig)
 lax = fig.add_subplot(gs[0, :])
 lax.axis('off')
 present = [m for m in COLS if m != 'gg_linr' and any(k[1] == m for k in R.rows)]
 lax.legend([Line2D([], [], color=STY[m][0], marker=STY[m][1], ls=STY[m][2], mfc=STY[m][3], lw=1.3, ms=5) for m in present],
-           [NAME[m] for m in present], loc='center', ncol=len(present), frameon=False, fontsize=9.5)
+           [NAME[m] for m in present], loc='center', ncol=len(present), frameon=False, fontsize=9.5,
+           handlelength=4, columnspacing=1.2)
 for i, ds in enumerate(C.DS_ES):
     ax = fig.add_subplot(gs[1 + i // 2, i % 2])
     for m in present:
